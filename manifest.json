@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/shalebridge/jellyfin-smart-shuffle/main/images/logo.png",
     "versions": [
       {
+        "version": "1.1.1.0",
+        "changelog": "Initial beta test.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/shalebridge/jellyfin-smart-shuffle/releases/download/v1.1.1.0/jellyfin-smart-shuffle-1.1.1.0.zip",
+        "checksum": "1fdec727db7ab3078ccace654c66a87b",
+        "timestamp": "2026-12-02T19:12:51Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "- fix: Fix type error in 'types.ts'\n- feat: Add configuration tab to plugin dashboard\n- feat: Add logo image\n- feat: Hide diagnostics from Release builds",
         "targetAbi": "10.11.0.0",

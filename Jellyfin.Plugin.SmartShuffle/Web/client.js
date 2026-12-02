@@ -33,6 +33,12 @@
                 border-radius: 1000px;
                 font-weight: 600;
                 letter-spacing: 0.02em;
+                transition: background-color 0.15s ease, color 0.15s ease;
+            }
+        
+            .smartShuffleButton:hover:not(:disabled) {
+                background: var(--jf-palette-primary-main, #00a4dc);
+                color: var(--jf-palette-primary-contrastText, #fff);
             }
         `;
 
@@ -226,7 +232,8 @@
         const button = document.createElement('button');
         button.id = BUTTON_ID;
         button.type = 'button';
-        button.className = 'emby-button raised button-submit smartShuffleButton';
+        button.className = 'emby-button raised smartShuffleButton';
+        //button.className = 'emby-button raised button-submit smartShuffleButton';
         button.textContent = 'Smart Shuffle';   // 🔀
         button.title = 'Smart Shuffle ' + scope.title;
         button.addEventListener('click', function (event) {
