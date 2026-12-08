@@ -35,17 +35,18 @@ public sealed class SmartShufflePlaybackTrackingService(
     {
         try
         {
-            var itemId = e.Item?.Id.ToString("N");
-            if (string.IsNullOrWhiteSpace(itemId))
-            {
+            if (e.Item is null || e.Session is null)
+                                                  
+             
                 return;
-            }
+             
 
-            var userId = e.Session?.UserId.ToString("N");
-            if (string.IsNullOrWhiteSpace(userId))
-            {
-                return;
-            }
+            var itemId = e.Item.Id.ToString("N");
+            var userId = e.Session.UserId.ToString("N");
+                                                  
+             
+                       
+             
 
             var rows = _smartShuffleService.MarkPlaybackStarted(userId, itemId);
             if (rows > 0)
