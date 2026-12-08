@@ -75,7 +75,7 @@ public sealed class SmartShuffleController(
 
         var scopeKey = CreateScopeKey(scopeType, resolvedScopeId.Value);
 
-        var candidateItems = GetCandidateItems(resolvedScopeId.Value);
+        var candidateItems = GetCandidateItems(resolvedScopeId.Value, userId);
 
         if (candidateItems.Count == 0)
         {
@@ -296,16 +296,21 @@ public sealed class SmartShuffleController(
                 ? null
                 : FindSeriesIdByName(seriesName));
 
-    private List<BaseItem> GetCandidateItems(Guid scopeId)
+    private List<BaseItem> GetCandidateItems(Guid scopeId, Guid userId)
     {
         if (_libraryManager.GetItemById(scopeId) is not Folder folder)
             return [];
 
+        var user = _userManager.GetUserById(userId);
+
+        if (user is null)
+            return [];
+
         var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
-        return [.. folder.GetRecursiveChildren()
-            .Where(item => IsSmartShufflePlayable(item, config))
-            .DistinctBy(candidate => candidate.Id)];
+        return [.. folder.GetRecursiveChildren(user, null!, out _)
+        .Where(item => IsSmartShufflePlayable(item, config))
+        .DistinctBy(candidate => candidate.Id)];
     }
 
     private List<string> CreateWeightedCandidateOrder(
