@@ -75,7 +75,7 @@ public sealed class SmartShuffleController(
 
         var scopeKey = $"{scopeType}:{resolvedScopeId.Value:N}";
 
-        var candidateItems = GetCandidateItems(resolvedScopeId.Value, scopeType);
+        var candidateItems = GetCandidateItems(resolvedScopeId.Value);
 
         if (candidateItems.Count == 0)
         {
