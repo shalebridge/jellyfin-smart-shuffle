@@ -9,6 +9,14 @@
     "imageUrl": "https://raw.githubusercontent.com/shalebridge/jellyfin-smart-shuffle/main/images/logo.png",
     "versions": [
       {
+        "version": "1.1.2.0",
+        "changelog": "- refactor: Simplify lastPlayedDate calculation and other logic. Additional logging. Only clamp weight values when near or far window is selected. Update weight calculation to help prevent integer overflow.\n- feat: Expanded minimum shuffle weight for wider selection curve.\n- fix: Prevent duplicate plugin injection if an index is processed twice.\n- fix: Use Jellyfin API types for media classes\n- fix: Update page refresh when resetting queues.\n- fix: Change API call to fix nested collection/playlist failure with recursive children.",
+        "targetAbi": "10.11.0.0",
+        "sourceUrl": "https://github.com/shalebridge/jellyfin-smart-shuffle/releases/download/v1.1.2.0/jellyfin-smart-shuffle-1.1.2.0.zip",
+        "checksum": "68bad269a26470453334f6e5c0dc8e33",
+        "timestamp": "2026-12-08T21:14:46Z"
+      },
+      {
         "version": "1.1.1.0",
         "changelog": "- fix: Change button behavior to react to hover events instead of always appearing selected.",
         "targetAbi": "10.11.0.0",
