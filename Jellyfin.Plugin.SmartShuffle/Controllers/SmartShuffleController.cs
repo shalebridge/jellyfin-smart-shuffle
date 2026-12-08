@@ -303,20 +303,11 @@ public sealed class SmartShuffleController(
         return (scopeType, null);
     }
 
-    private Guid? ResolveScopeId(Guid? scopeId, string? seriesName)
-    {
-        if (scopeId is not null)
-        {
-            return scopeId;
-        }
-
-        if (!string.IsNullOrWhiteSpace(seriesName))
-        {
-            return FindSeriesIdByName(seriesName);
-        }
-
-        return null;
-    }
+    private Guid? ResolveScopeId(Guid? scopeId, string? seriesName) =>
+        scopeId ?? (
+            string.IsNullOrWhiteSpace(seriesName)
+                ? null
+                : FindSeriesIdByName(seriesName));
 
     private List<BaseItem> GetCandidateItems(
         Guid scopeId,
@@ -471,10 +462,7 @@ public sealed class SmartShuffleController(
             return false;
         }
 
-        var typeName = item.GetType().Name;
-
-        return item is Episode
-            || typeName.Equals("Movie", StringComparison.OrdinalIgnoreCase);
+        return item is Episode or Movie;
     }
 
     private static bool HasSmartShuffleExcludeTag(BaseItem item)
