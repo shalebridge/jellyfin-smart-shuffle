@@ -376,13 +376,9 @@ public sealed class SmartShuffleController(
             var playCount = data?.PlayCount ?? 0;
             var lastPlayedDate = data?.LastPlayedDate;
 
-            return new WeightedSmartShuffleItem
-            {
-                ItemId = item.Id.ToString("N"),
-                PlayCount = playCount,
-                LastPlayedDate = lastPlayedDate,
-                Weight = CalculateSmartShuffleWeight(playCount, lastPlayedDate)
-            };
+            return new WeightedSmartShuffleItem(
+                item.Id.ToString("N"),
+                CalculateSmartShuffleWeight(playCount, lastPlayedDate));
         }).ToList();
 
         return [.. WeightedShuffle(weighted).Select(i => i.ItemId)];
@@ -571,16 +567,9 @@ public sealed class SmartShuffleController(
         return series?.Id;
     }
 
-    private sealed class WeightedSmartShuffleItem
-    {
-        public string ItemId { get; set; } = string.Empty;
-
-        public int PlayCount { get; set; }
-
-        public DateTime? LastPlayedDate { get; set; }
-
-        public double Weight { get; set; }
-    }
+    private sealed record WeightedSmartShuffleItem(
+        string ItemId,
+        double Weight);
 }
 
 public sealed class SmartShuffleInfoResponse
