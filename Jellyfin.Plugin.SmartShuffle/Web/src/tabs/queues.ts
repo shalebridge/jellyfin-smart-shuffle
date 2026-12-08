@@ -59,7 +59,7 @@ function renderQueues(container: HTMLElement): void {
   emptyMessage.style.marginTop = '1em';
 
   const tableContainer = createElement('div', { className: 'ss-table-container' });
-  const queueTable = createQueueTable();
+  const queueTable = createQueueTable(load);
 
   tableContainer.append(queueTable.table);
 
@@ -109,7 +109,7 @@ function renderQueues(container: HTMLElement): void {
     }
   }
 
-  async function load(): Promise<void> {
+  async function load(): Promise<boolean> {
     writeResult('Loading Smart Shuffle queues...');
 
     try {
@@ -124,6 +124,7 @@ function renderQueues(container: HTMLElement): void {
           ' Smart Shuffle queue' +
           (currentQueues.length === 1 ? '.' : 's.')
       );
+      return true;
     } catch (error) {
       currentQueues = [];
       renderFilteredQueues();
@@ -131,6 +132,7 @@ function renderQueues(container: HTMLElement): void {
       const errorText = await getErrorText(error);
 
       writeResult('Queue load failed:\n' + errorText);
+      return false;
     }
   }
 
@@ -202,7 +204,7 @@ function updateSummary(
   summary.remaining.textContent = String(totalRemaining);
 }
 
-function createQueueTable() {
+function createQueueTable(reload: () => Promise<boolean>) {
   return createTable<SmartShuffleBucketInfo>([
     {
       header: 'Name',
@@ -250,7 +252,7 @@ function createQueueTable() {
 
         const resetButton = createButton('Reset', 'raised');
         resetButton.addEventListener('click', () => {
-          void resetSingleQueue(queue.scopeKey);
+          void resetSingleQueue(queue.scopeKey, reload);
         });
 
         return createActionGroup([openButton, resetButton]);
@@ -268,7 +270,10 @@ function openQueue(scopeId: string): void {
   window.location.hash = '#!/details?id=' + scopeId;
 }
 
-async function resetSingleQueue(scopeKey: string): Promise<void> {
+async function resetSingleQueue(
+  scopeKey: string,
+  reload: () => Promise<boolean>
+): Promise<void> {
   if (!scopeKey) {
     writeResult('Cannot reset queue: missing scope key.');
     return;
@@ -285,14 +290,16 @@ async function resetSingleQueue(scopeKey: string): Promise<void> {
 
   try {
     await resetQueue(scopeKey);
-    writeResult('Reset queue: ' + scopeKey);
+    if (await reload()) {
+      writeResult('Reset queue: ' + scopeKey);
+    }
   } catch (error) {
     const errorText = await getErrorText(error);
     writeResult('Reset failed:\n' + errorText);
   }
 }
 
-async function resetAllQueues(reload: () => Promise<void>): Promise<void> {
+async function resetAllQueues(reload: () => Promise<boolean>): Promise<void> {
   if (!currentQueues.length) {
     writeResult('No queues to reset.');
     return;
@@ -312,21 +319,31 @@ async function resetAllQueues(reload: () => Promise<void>): Promise<void> {
 
   let resetCount = 0;
 
-  for (const queue of currentQueues) {
-    if (!queue.scopeKey) {
-      continue;
-    }
+  try {
+    for (const queue of currentQueues) {
+      if (!queue.scopeKey) {
+        continue;
+      }
 
-    await resetQueue(queue.scopeKey);
-    resetCount++;
+      await resetQueue(queue.scopeKey);
+      resetCount++;
+    }
+  } catch (error) {
+    // Earlier resets have already succeeded so update the UI even on partial failure.
+    if (resetCount > 0) {
+      await reload();
+    }
+    const errorText = await getErrorText(error);
+    writeResult(`Reset ${resetCount} queue${resetCount === 1 ? '' : 's'} before failure:\n${errorText}`);
+    return;
   }
 
-  writeResult(
-    'Reset ' +
-      resetCount +
-      ' Smart Shuffle queue' +
-      (resetCount === 1 ? '.' : 's.')
-  );
-
-  await reload();
+  if (await reload()) {
+    writeResult(
+      'Reset ' +
+        resetCount +
+        ' Smart Shuffle queue' +
+        (resetCount === 1 ? '.' : 's.')
+    );
+  }
 }

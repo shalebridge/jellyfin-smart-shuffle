@@ -144,7 +144,7 @@ function renderConfiguration(container: HTMLElement): void {
     farWeightMultiplier.root.style.display = display;
   }
 
-  async function load(): Promise<void> {
+  async function load(): Promise<boolean> {
     writeResult('Loading configuration...');
 
     try {
@@ -163,10 +163,12 @@ function renderConfiguration(container: HTMLElement): void {
       updateRecentlyPlayedFields();
 
       writeResult('Configuration loaded.');
+      return true;
     } catch (error) {
       const errorText = await getErrorText(error);
 
       writeResult('Configuration load failed:\n' + errorText);
+      return false;
     }
   }
 
@@ -186,8 +188,10 @@ function renderConfiguration(container: HTMLElement): void {
 
     try {
       await savePluginConfiguration(config);
-
-      writeResult('Configuration saved.');
+      // Read back the persisted values including any server side normalization
+      if (await load()) {
+        writeResult('Configuration saved.');
+      }
     } catch (error) {
       const errorText = await getErrorText(error);
 
