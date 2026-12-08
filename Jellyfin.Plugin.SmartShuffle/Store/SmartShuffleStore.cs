@@ -1,5 +1,6 @@
 ﻿using MediaBrowser.Common.Configuration;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,9 +12,14 @@ public sealed class SmartShuffleStore
 {
     private readonly string _dataDir;
     private readonly string _dbPath;
+    private readonly ILogger<SmartShuffleStore> _logger;
 
-    public SmartShuffleStore(IApplicationPaths applicationPaths)
+    public SmartShuffleStore(
+        IApplicationPaths applicationPaths,
+        ILogger<SmartShuffleStore> logger)
     {
+         _logger = logger;
+
         _dataDir = Path.Combine(
             applicationPaths.DataPath,
             "smartshuffle");
@@ -60,6 +66,10 @@ public sealed class SmartShuffleStore
         TryAddColumn(connection, "ALTER TABLE SmartShuffleBucket ADD COLUMN Queued INTEGER NOT NULL DEFAULT 0;");
         TryAddColumn(connection, "ALTER TABLE SmartShuffleBucket ADD COLUMN QueuedAt TEXT NULL;");
         TryAddColumn(connection, "ALTER TABLE SmartShuffleBucket ADD COLUMN PlayedAt TEXT NULL;");
+
+        _logger.LogInformation(
+            "SmartShuffle database initialized at {DatabasePath}.",
+            _dbPath);
     }
 
     public void DeleteDatabaseDirectory()
@@ -169,6 +179,11 @@ public sealed class SmartShuffleStore
 
         if (remaining.Count == 0)
         {
+            _logger.LogInformation(
+                "SmartShuffle refilling bucket {ScopeKey} with {Count} candidates.",
+                scopeKey,
+                candidateItemIds.Count);
+
             DeleteBucket(connection, tx, userId, scopeKey);
 
             var ordered = candidateItemIds
@@ -179,6 +194,13 @@ public sealed class SmartShuffleStore
             InsertBucket(connection, tx, userId, scopeKey, ordered);
 
             remaining = ordered;
+        }
+        else
+        {
+            _logger.LogDebug(
+                "SmartShuffle reusing bucket {ScopeKey} with {Count} remaining items.",
+                scopeKey,
+                remaining.Count);
         }
 
         MarkQueued(connection, tx, userId, scopeKey, remaining);
@@ -224,7 +246,12 @@ public sealed class SmartShuffleStore
         command.Parameters.AddWithValue("$userId", userId);
         command.Parameters.AddWithValue("$scopeKey", scopeKey);
 
-        command.ExecuteNonQuery();
+        var deleted = command.ExecuteNonQuery();
+
+        _logger.LogInformation(
+            "SmartShuffle reset bucket {ScopeKey}; removed {Count} items.",
+            scopeKey,
+            deleted);
     }
 
     public IReadOnlyList<SmartShuffleBucketSummary> GetBucketSummaries(string userId)

@@ -57,6 +57,12 @@ public sealed class SmartShufflePlaybackTrackingService(
                     userId,
                     rows);
             }
+            else
+            {
+                _logger.LogTrace(
+                    "SmartShuffle PlaybackStart for item {ItemId} did not match an active queued item.",
+                    itemId);
+            }
         }
         catch (Exception ex)
         {

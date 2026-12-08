@@ -9,6 +9,7 @@ using MediaBrowser.Controller.Library;
 using MediaBrowser.Controller.Playlists;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,12 +24,14 @@ public sealed class SmartShuffleController(
     SmartShuffleService service,
     ILibraryManager libraryManager,
     IUserManager userManager,
-    IUserDataManager userDataManager) : ControllerBase
+    IUserDataManager userDataManager,
+    ILogger<SmartShuffleController> logger) : ControllerBase
 {
     private readonly SmartShuffleService _service = service;
     private readonly ILibraryManager _libraryManager = libraryManager;
     private readonly IUserManager _userManager = userManager;
     private readonly IUserDataManager _userDataManager = userDataManager;
+    private readonly ILogger<SmartShuffleController> _logger = logger;
 
     [HttpGet("SmartShuffle/Ping")]
     public ActionResult Ping()
@@ -77,8 +80,19 @@ public sealed class SmartShuffleController(
 
         var candidateItems = GetCandidateItems(resolvedScopeId.Value, userId);
 
+        _logger.LogDebug(
+            "SmartShuffle found {Count} playable candidates for {ScopeType} {ScopeId}.",
+            candidateItems.Count,
+            scopeType,
+            resolvedScopeId.Value);
+
         if (candidateItems.Count == 0)
         {
+            _logger.LogWarning(
+                "SmartShuffle found no playable candidates for {ScopeType} {ScopeId}.",
+                scopeType,
+                resolvedScopeId.Value);
+
             return NotFound($"No playable items found for {scopeType} {resolvedScopeId.Value:N}.");
         }
 

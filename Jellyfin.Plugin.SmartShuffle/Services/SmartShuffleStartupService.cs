@@ -72,7 +72,7 @@ public sealed class SmartShuffleStartupService(
 
             if (string.Equals(contents, cleaned, StringComparison.Ordinal))
             {
-                _logger.LogInformation("No stale SmartShuffle block found in physical index.html.");
+                _logger.LogDebug("No stale SmartShuffle block found in physical index.html.");
                 return;
             }
 
