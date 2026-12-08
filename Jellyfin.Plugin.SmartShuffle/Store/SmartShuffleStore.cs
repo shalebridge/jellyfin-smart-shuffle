@@ -104,7 +104,7 @@ public sealed class SmartShuffleStore
     {
         var validIds = candidateItemIds
             .Where(i => !string.IsNullOrWhiteSpace(i))
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+                                                       
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         var existing = new List<string>();
@@ -366,6 +366,8 @@ public sealed class SmartShuffleStore
         string scopeKey,
         List<string> itemIds)
     {
+        var createdAt = DateTimeOffset.UtcNow.ToString("O");
+
         for (var i = 0; i < itemIds.Count; i++)
         {
             using var command = connection.CreateCommand();
@@ -382,7 +384,7 @@ public sealed class SmartShuffleStore
             command.Parameters.AddWithValue("$scopeKey", scopeKey);
             command.Parameters.AddWithValue("$itemId", itemIds[i]);
             command.Parameters.AddWithValue("$position", i);
-            command.Parameters.AddWithValue("$createdAt", DateTimeOffset.UtcNow.ToString("O"));
+            command.Parameters.AddWithValue("$createdAt", createdAt);
 
             command.ExecuteNonQuery();
         }
@@ -395,6 +397,8 @@ public sealed class SmartShuffleStore
         string scopeKey,
         IReadOnlyList<string> itemIds)
     {
+        var queuedAt = DateTimeOffset.UtcNow.ToString("O");
+
         foreach (var itemId in itemIds)
         {
             using var command = connection.CreateCommand();
@@ -413,7 +417,7 @@ public sealed class SmartShuffleStore
             command.Parameters.AddWithValue("$userId", userId);
             command.Parameters.AddWithValue("$scopeKey", scopeKey);
             command.Parameters.AddWithValue("$itemId", itemId);
-            command.Parameters.AddWithValue("$queuedAt", DateTimeOffset.UtcNow.ToString("O"));
+            command.Parameters.AddWithValue("$queuedAt", queuedAt);
 
             command.ExecuteNonQuery();
         }
