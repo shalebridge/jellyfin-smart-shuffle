@@ -14,13 +14,14 @@ public static class SmartShuffleWebTransformCallbacks
             return contents;
         }
 
-        var injectionBlock = SmartShuffleJavaScriptHelper.BuildInjectionBlock();
-        if (contents.Contains("</body>"))
+        if (contents.Contains(SmartShuffleJavaScriptHelper.StartComment, System.StringComparison.Ordinal)
+            || !contents.Contains("</body>", System.StringComparison.Ordinal))
         {
-            return contents.Replace("</body>", $"{injectionBlock}</body>");
+            return contents;
         }
 
-        return contents;
+        var injectionBlock = SmartShuffleJavaScriptHelper.BuildInjectionBlock();
+        return contents.Replace("</body>", $"{injectionBlock}</body>", System.StringComparison.Ordinal);
     }
 
     public static string MainBundle(PatchRequestPayload payload)
