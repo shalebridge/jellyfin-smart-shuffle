@@ -1,4 +1,4 @@
-﻿using Jellyfin.Data.Enums;
+using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.SmartShuffle.Configuration;
 using Jellyfin.Plugin.SmartShuffle.Services;
 using Jellyfin.Plugin.SmartShuffle.Store;
@@ -73,7 +73,7 @@ public sealed class SmartShuffleController(
             return BadRequest($"Smart Shuffle does not support scope type '{scopeType}' for item {resolvedScopeId.Value:N}.");
         }
 
-        var scopeKey = $"{scopeType}:{resolvedScopeId.Value:N}";
+        var scopeKey = CreateScopeKey(scopeType, resolvedScopeId.Value);
 
         var candidateItems = GetCandidateItems(resolvedScopeId.Value);
 
@@ -119,8 +119,6 @@ public sealed class SmartShuffleController(
             })
             .Where(HasSmartShuffleExcludeTag)
             .Select(GetItemInfo)
-            .Where(item => item is not null)
-            .Cast<SmartShuffleItemInfo>()
             .OrderBy(item => item.ItemType)
             .ThenBy(item => item.DisplayTitle)
             .ToList();
@@ -151,7 +149,7 @@ public sealed class SmartShuffleController(
             return BadRequest($"Smart Shuffle does not support scope type '{scopeType}' for item {resolvedScopeId.Value:N}.");
         }
 
-        var scopeKey = $"{scopeType}:{resolvedScopeId.Value:N}";
+        var scopeKey = CreateScopeKey(scopeType, resolvedScopeId.Value);
 
         _service.Reset(userId.ToString("N"), scopeKey);
 
@@ -181,7 +179,7 @@ public sealed class SmartShuffleController(
             return BadRequest($"Smart Shuffle does not support scope type '{scopeType}' for item {resolvedScopeId.Value:N}.");
         }
 
-        var scopeKey = $"{scopeType}:{resolvedScopeId.Value:N}";
+        var scopeKey = CreateScopeKey(scopeType, resolvedScopeId.Value);
 
         var status = _service.GetStatus(userId.ToString("N"), scopeKey);
 
@@ -258,15 +256,8 @@ public sealed class SmartShuffleController(
 
         var displayName = summary.ScopeKey;
 
-        if (ScopeId is not null)
-        {
-            var item = _libraryManager.GetItemById(ScopeId.Value);
-
-            if (item is not null)
-            {
-                displayName = item.Name ?? summary.ScopeKey;
-            }
-        }
+        if (ScopeId is { } id)
+            displayName = _libraryManager.GetItemById(id)?.Name ?? summary.ScopeKey;
 
         return new SmartShuffleBucketInfo
         {
@@ -282,6 +273,9 @@ public sealed class SmartShuffleController(
             UpdatedAt = summary.UpdatedAt
         };
     }
+
+    private static string CreateScopeKey(string scopeType, Guid scopeId) =>
+        $"{scopeType}:{scopeId:N}";
 
     private static (string ScopeType, Guid? ScopeId) ParseScopeKey(string scopeKey)
     {
@@ -307,9 +301,11 @@ public sealed class SmartShuffleController(
         if (_libraryManager.GetItemById(scopeId) is not Folder folder)
             return [];
 
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+
         return [.. folder.GetRecursiveChildren()
-        .Where(IsSmartShufflePlayable)
-        .DistinctBy(candidate => candidate.Id)];
+            .Where(item => IsSmartShufflePlayable(item, config))
+            .DistinctBy(candidate => candidate.Id)];
     }
 
     private List<string> CreateWeightedCandidateOrder(
@@ -317,6 +313,8 @@ public sealed class SmartShuffleController(
         IReadOnlyList<BaseItem> candidateItems)
     {
         var user = _userManager.GetUserById(userId);
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var now = DateTime.UtcNow;
 
         var weighted = candidateItems.Select(item =>
         {
@@ -329,7 +327,7 @@ public sealed class SmartShuffleController(
 
             return new WeightedSmartShuffleItem(
                 item.Id.ToString("N"),
-                CalculateSmartShuffleWeight(playCount, lastPlayedDate));
+                CalculateSmartShuffleWeight(playCount, lastPlayedDate, config, now));
         }).ToList();
 
         return [.. WeightedShuffle(weighted).Select(i => i.ItemId)];
@@ -337,10 +335,10 @@ public sealed class SmartShuffleController(
 
     private static double CalculateSmartShuffleWeight(
         int playCount,
-        DateTime? lastPlayedDate)
+        DateTime? lastPlayedDate,
+        PluginConfiguration config,
+        DateTime now)
     {
-        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
-
         var weight = config.PrioritizeLessPlayed ? 1.0 / Math.Pow(playCount + 1, 2) : 1.0;
 
         if (config.PenalizeRecentlyPlayed && lastPlayedDate.HasValue)
@@ -352,9 +350,9 @@ public sealed class SmartShuffleController(
                 config.RecentlyPlayedNearWeightMultiplier, 0.0, 1.0);
 
             var farMultiplier = Math.Clamp(
-                config.RecentlyPlayedFarWeightMultiplier,0.0, 1.0);
+                config.RecentlyPlayedFarWeightMultiplier, 0.0, 1.0);
 
-            var daysSincePlayed = (DateTime.UtcNow - lastPlayedDate.Value.ToUniversalTime()).TotalDays;
+            var daysSincePlayed = (now - lastPlayedDate.Value.ToUniversalTime()).TotalDays;
 
             if (daysSincePlayed < nearWindowDays)
             {
@@ -408,9 +406,8 @@ public sealed class SmartShuffleController(
     }
 
     private const string ExcludeTag = "SmartShuffleExclude";
-    private bool IsSmartShufflePlayable(BaseItem item)
+    private static bool IsSmartShufflePlayable(BaseItem item, PluginConfiguration config)
     {
-        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
 
         if (config.EnableExcludeTag && HasSmartShuffleExcludeTag(item))
         {
@@ -431,10 +428,8 @@ public sealed class SmartShuffleController(
             string.Equals(tag, ExcludeTag, StringComparison.OrdinalIgnoreCase)) == true;
     }
 
-    private static bool IsSpecialEpisode(Episode episode)
-    {
-        return episode.ParentIndexNumber == 0;
-    }
+    private static bool IsSpecialEpisode(Episode episode) =>
+        episode.ParentIndexNumber == 0;
 
     private bool IsSupportedSmartShuffleScope(Guid scopeId, string scopeType)
     {
@@ -450,7 +445,7 @@ public sealed class SmartShuffleController(
         };
     }
 
-    private static SmartShuffleItemInfo? GetItemInfo(BaseItem item)
+    private static SmartShuffleItemInfo GetItemInfo(BaseItem item)
     {
         var typeName = item.GetType().Name;
 
@@ -484,18 +479,10 @@ public sealed class SmartShuffleController(
     private SmartShuffleItemInfo? GetItemInfo(string itemId)
     {
         if (!Guid.TryParse(itemId, out var id))
-        {
             return null;
-        }
 
         var item = _libraryManager.GetItemById(id);
-
-        if (item is null)
-        {
-            return null;
-        }
-
-        return GetItemInfo(item);
+        return item is null ? null : GetItemInfo(item);
     }
 
     private Guid? FindSeriesIdByName(string seriesName)
