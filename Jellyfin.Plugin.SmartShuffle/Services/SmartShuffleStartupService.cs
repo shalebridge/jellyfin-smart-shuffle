@@ -117,39 +117,41 @@ public sealed class SmartShuffleStartupService(
             return;
         }
 
-        var indexPayload = CreatePayload(
-            IndexHtmlTransformId,
-            "index.html",
-            nameof(SmartShuffleWebTransformCallbacks.IndexHtml));
-
-        var mainBundlePayload = CreatePayload(
-            MainBundleTransformId,
-            "main.jellyfin.bundle.js",
-            nameof(SmartShuffleWebTransformCallbacks.MainBundle));
-
-        registerMethod.Invoke(null, [indexPayload]);
-        _logger.LogInformation("SmartShuffle index.html transformation registered.");
-
-        registerMethod.Invoke(null, [mainBundlePayload]);
-        _logger.LogInformation("SmartShuffle main bundle transformation registered.");
-    }
-
-    private JObject CreatePayload(
-        string id,
-        string fileNamePattern,
-        string callbackMethod)
-    {
-        JObject payload = new()
+        var transformations = new[]
         {
-            { "id", id },
-            { "fileNamePattern", fileNamePattern },
-            { "callbackAssembly", GetType().Assembly.FullName },
-            { "callbackClass", typeof(SmartShuffleWebTransformCallbacks).FullName },
-            { "callbackMethod", callbackMethod }
+            (IndexHtmlTransformId, "index.html", nameof(SmartShuffleWebTransformCallbacks.IndexHtml)),
+            (MainBundleTransformId, "main.jellyfin.bundle.js", nameof(SmartShuffleWebTransformCallbacks.MainBundle))
         };
 
-        return payload;
+        foreach (var (id, fileName, callback) in transformations)
+        {
+                                      
+                                                                  
+
+                                                    
+                                                                                     
+
+            registerMethod.Invoke(null, [CreatePayload(id, fileName, callback)]);
+            _logger.LogInformation("SmartShuffle {FileName} transformation registered.", fileName);
+        }
     }
+
+    private static JObject CreatePayload(string id, string fileNamePattern, string callbackMethod) => new()
+                  
+                               
+                              
+    {
+                               
+         
+        { "id", id },
+        { "fileNamePattern", fileNamePattern },
+        { "callbackAssembly", typeof(SmartShuffleWebTransformCallbacks).Assembly.FullName },
+        { "callbackClass", typeof(SmartShuffleWebTransformCallbacks).FullName },
+        { "callbackMethod", callbackMethod }
+    };
+
+                       
+     
 
     public IEnumerable<TaskTriggerInfo> GetDefaultTriggers()
     {
