@@ -352,38 +352,34 @@ public sealed class SmartShuffleController(
         return [.. WeightedShuffle(weighted).Select(i => i.ItemId)];
     }
 
+    private const double MinimumShuffleWeight = 1e-9;
+
     private static double CalculateSmartShuffleWeight(
         int playCount,
         DateTime? lastPlayedDate,
         PluginConfiguration config,
         DateTime now)
     {
-        var weight = config.PrioritizeLessPlayed ? 1.0 / Math.Pow(playCount + 1, 2) : 1.0;
+        var count = playCount + 1.0;
+        var weight = config.PrioritizeLessPlayed ? 1.0 / (count * count) : 1.0;
 
-        if (config.PenalizeRecentlyPlayed && lastPlayedDate.HasValue)
+        if (config.PenalizeRecentlyPlayed && lastPlayedDate is { } lastPlayed)
         {
             var nearWindowDays = Math.Max(0, config.RecentlyPlayedNearWindowDays);
-            var farWindowDays = Math.Max(nearWindowDays, config.RecentlyPlayedFarWindowDays);
-
-            var nearMultiplier = Math.Clamp(
-                config.RecentlyPlayedNearWeightMultiplier, 0.0, 1.0);
-
-            var farMultiplier = Math.Clamp(
-                config.RecentlyPlayedFarWeightMultiplier, 0.0, 1.0);
-
-            var daysSincePlayed = (now - lastPlayedDate.Value.ToUniversalTime()).TotalDays;
+            var farWindowDays = Math.Max(nearWindowDays, config.RecentlyPlayedFarWindowDays); 
+            var daysSincePlayed = (now - lastPlayed.ToUniversalTime()).TotalDays;
 
             if (daysSincePlayed < nearWindowDays)
             {
-                weight *= nearMultiplier;
+                weight *= Math.Clamp(config.RecentlyPlayedNearWeightMultiplier, 0.0, 1.0);
             }
             else if (daysSincePlayed < farWindowDays)
             {
-                weight *= farMultiplier;
+                weight *= Math.Clamp(config.RecentlyPlayedFarWeightMultiplier, 0.0, 1.0);
             }
         }
 
-        return Math.Max(weight, 0.001);
+        return Math.Max(weight, MinimumShuffleWeight);
     }
 
     private static List<WeightedSmartShuffleItem> WeightedShuffle(
