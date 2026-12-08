@@ -3,8 +3,10 @@ using Jellyfin.Plugin.SmartShuffle.Configuration;
 using Jellyfin.Plugin.SmartShuffle.Services;
 using Jellyfin.Plugin.SmartShuffle.Store;
 using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Controller.Playlists;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System;
@@ -365,36 +367,23 @@ public sealed class SmartShuffleController(
     {
         var user = _userManager.GetUserById(userId);
 
-        if (user is null)
+        var weighted = candidateItems.Select(item =>
         {
-            return [.. WeightedShuffle(
-                    [.. candidateItems.Select(item => new WeightedSmartShuffleItem
-                    {
-                        ItemId = item.Id.ToString("N"),
-                        PlayCount = 0,
-                        LastPlayedDate = null,
-                        Weight = 1.0
-                    })])
-                .Select(i => i.ItemId)];
-        }
+            var data = user is null
+                ? null
+                : _userDataManager.GetUserData(user, item);
 
-        var weighted = candidateItems
-            .Select(item =>
+            var playCount = data?.PlayCount ?? 0;
+            var lastPlayedDate = data?.LastPlayedDate;
+
+            return new WeightedSmartShuffleItem
             {
-                var data = _userDataManager.GetUserData(user, item);
-
-                var playCount = data?.PlayCount ?? 0;
-                var lastPlayedDate = data?.LastPlayedDate;
-
-                return new WeightedSmartShuffleItem
-                {
-                    ItemId = item.Id.ToString("N"),
-                    PlayCount = playCount,
-                    LastPlayedDate = lastPlayedDate,
-                    Weight = CalculateSmartShuffleWeight(playCount, lastPlayedDate)
-                };
-            })
-            .ToList();
+                ItemId = item.Id.ToString("N"),
+                PlayCount = playCount,
+                LastPlayedDate = lastPlayedDate,
+                Weight = CalculateSmartShuffleWeight(playCount, lastPlayedDate)
+            };
+        }).ToList();
 
         return [.. WeightedShuffle(weighted).Select(i => i.ItemId)];
     }
@@ -507,34 +496,14 @@ public sealed class SmartShuffleController(
     {
         var item = _libraryManager.GetItemById(scopeId);
 
-        if (item is null)
+        return scopeType.ToLowerInvariant() switch
         {
-            return false;
-        }
-
-        if (scopeType.Equals("series", StringComparison.OrdinalIgnoreCase))
-        {
-            return item is Series;
-        }
-
-        if (scopeType.Equals("season", StringComparison.OrdinalIgnoreCase))
-        {
-            return item is Season;
-        }
-
-        if (scopeType.Equals("collection", StringComparison.OrdinalIgnoreCase))
-        {
-            return item.GetType().Name.Equals("BoxSet", StringComparison.OrdinalIgnoreCase)
-                && item is Folder;
-        }
-
-        if (scopeType.Equals("playlist", StringComparison.OrdinalIgnoreCase))
-        {
-            return item.GetType().Name.Equals("Playlist", StringComparison.OrdinalIgnoreCase)
-                && item is Folder;
-        }
-
-        return false;
+            "series" => item is Series,
+            "season" => item is Season,
+            "collection" => item is BoxSet,
+            "playlist" => item is Playlist,
+            _ => false
+        };
     }
 
     private static SmartShuffleItemInfo? GetItemInfo(BaseItem item)
