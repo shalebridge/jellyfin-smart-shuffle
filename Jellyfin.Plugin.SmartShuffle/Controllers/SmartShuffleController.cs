@@ -302,47 +302,14 @@ public sealed class SmartShuffleController(
                 ? null
                 : FindSeriesIdByName(seriesName));
 
-    private List<BaseItem> GetCandidateItems(
-        Guid scopeId,
-        string scopeType)
+    private List<BaseItem> GetCandidateItems(Guid scopeId)
     {
-        var item = _libraryManager.GetItemById(scopeId);
-
-        if (item is null)
-        {
+        if (_libraryManager.GetItemById(scopeId) is not Folder folder)
             return [];
-        }
 
-        IEnumerable<BaseItem> candidates = [];
-
-        if (scopeType.Equals("series", StringComparison.OrdinalIgnoreCase)
-            && item is Series series)
-        {
-            candidates = series.GetRecursiveChildren()
-                .Where(IsSmartShufflePlayable);
-        }
-        else if (scopeType.Equals("season", StringComparison.OrdinalIgnoreCase)
-                 && item is Season season)
-        {
-            candidates = season.GetRecursiveChildren()
-                .Where(IsSmartShufflePlayable);
-        }
-        else if (scopeType.Equals("collection", StringComparison.OrdinalIgnoreCase)
-                 && item is Folder collectionFolder)
-        {
-            candidates = collectionFolder.GetRecursiveChildren()
-                .Where(IsSmartShufflePlayable);
-        }
-        else if (scopeType.Equals("playlist", StringComparison.OrdinalIgnoreCase)
-                 && item is Folder playlistFolder)
-        {
-            candidates = playlistFolder.GetRecursiveChildren()
-                .Where(IsSmartShufflePlayable);
-        }
-
-        return [.. candidates
-            .GroupBy(i => i.Id)
-            .Select(g => g.First())];
+        return [.. folder.GetRecursiveChildren()
+        .Where(IsSmartShufflePlayable)
+        .DistinctBy(candidate => candidate.Id)];
     }
 
     private List<string> CreateWeightedCandidateOrder(
