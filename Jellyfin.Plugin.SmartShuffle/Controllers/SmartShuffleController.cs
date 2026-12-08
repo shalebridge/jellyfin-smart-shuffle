@@ -288,19 +288,12 @@ public sealed class SmartShuffleController(
         var separatorIndex = scopeKey.IndexOf(':');
 
         if (separatorIndex < 0)
-        {
             return (string.Empty, null);
-        }
 
         var scopeType = scopeKey[..separatorIndex];
         var idText = scopeKey[(separatorIndex + 1)..];
 
-        if (Guid.TryParse(idText, out var scopeId))
-        {
-            return (scopeType, scopeId);
-        }
-
-        return (scopeType, null);
+        return (scopeType, Guid.TryParse(idText, out var id) ? id : null);
     }
 
     private Guid? ResolveScopeId(Guid? scopeId, string? seriesName) =>
