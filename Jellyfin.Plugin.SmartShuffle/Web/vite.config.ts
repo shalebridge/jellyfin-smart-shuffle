@@ -7,6 +7,7 @@ export default defineConfig({
     emptyOutDir: false,
     sourcemap: false,
     cssCodeSplit: false,
+    cssMinify: false,
     rollupOptions: {
       input: resolve(__dirname, 'src/main.ts'),
       output: {
